@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chest Pulse</string>
+    <string name="measure">Measure heartbeat</string>
+    <string name="stop">Stop</string>
+    <string name="again">Measure again</string>
+    <string name="save">Save recording</string>
+    <string name="saved">Saved to Downloads as %1$s</string>
+    <string name="save_failed">The recording could not be saved. Check that the phone has free space.</string>
+    <string name="sensor_failed">The motion sensor did not start. Restart the phone and try again.</string>
+
+    <string name="place_title">Lie on your back with the phone on your breastbone</string>
+    <string name="place_body">Screen facing up, lower edge toward your chin. Bare skin or one thin layer works best.</string>
+    <string name="note">This is an estimate, not a medical device.</string>
+
+    <string name="hold_still">Hold still</string>
+    <string name="listening">Listening for 10 to 15 seconds</string>
+    <string name="no_beat">No beat found yet. Slide the phone a little to your left, then lie still.</string>
+    <string name="unit">beats per minute</string>
+    <string name="unit_faint">faint signal, lie still</string>
+
+    <string name="average_unit">beats per minute on average</string>
+    <string name="range">Between %1$d and %2$d during %3$d seconds.</string>
+    <string name="check">To check it, count the pulse at your wrist for 30 seconds and double it. If this number is about twice that, move the phone slightly and measure again.</string>
+    <string name="short_title">That was too short</string>
+    <string name="short_body">The first number takes about 10 to 15 seconds of lying still. Measure for 30 seconds or more.</string>
+    <string name="none_title">No steady heartbeat found</string>
+    <string name="none_body">Place the phone flat on your breastbone, on skin or one thin layer, and take it out of a thick case. Lie still, do not talk, and breathe gently.</string>
+    <string name="slow_sensor">The motion sensor sent only %1$d readings a second, which is too few. Turn off battery saver and try again.</string>
+
+    <string name="no_sensor_title">This phone has no motion sensor</string>
+    <string name="no_sensor_body">Chest Pulse needs an accelerometer to feel your heartbeat.</string>
+</resources>

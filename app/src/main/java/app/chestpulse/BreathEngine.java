@@ -6,7 +6,7 @@ import java.util.Arrays;
  * Finds the breathing rate from the slow tilting of the phone as the chest rises and falls.
  *
  * Breathing is far slower than the heartbeat (roughly 6 to 40 a minute), so it is taken from the
- * part of the signal below 0.7 Hz that the heart detector throws away. Each breath tilts the phone
+ * band from 0.1 to 0.5 Hz, far below the one the heart detector uses. Each breath tilts the phone
  * a fraction of a degree, which moves a little of gravity from one sensor axis to another. The
  * steps are: find the direction of that swing, follow it as one curve, and measure how long the
  * curve takes to repeat.
@@ -28,7 +28,9 @@ public final class BreathEngine {
     private static final double MIN_SWING = 0.009;          // m/s2; less is sensor noise
 
     private final double[][] ring = new double[3][WINDOW];
-    private final HeartEngine.Biquad[] smooth = new HeartEngine.Biquad[3];
+    private final Filters.Cascade[] band = new Filters.Cascade[3];
+    private final double[] base = new double[3];
+    private boolean started;
     private final double[] axis = { 0, 1, 0 };
     private int count;                                      // samples since the last restart
     private int skip = SETTLE;
@@ -47,8 +49,9 @@ public final class BreathEngine {
     /** Forget everything measured so far, because the phone was moved. The averages are kept. */
     void restart() {
         for (int i = 0; i < 3; i++) {
-            smooth[i] = HeartEngine.Biquad.lowPass(0.7 * HeartEngine.FS / FS, 0.7071);
+            band[i] = Filters.breathing();
         }
+        started = false;
         count = 0;
         skip = SETTLE;
         historyCount = 0;
@@ -56,9 +59,15 @@ public final class BreathEngine {
         rate = 0;
     }
 
-    /** One sample every tenth of a second of the slow part of each accelerometer axis. */
+    /** One anti-aliased sample every tenth of a second of each accelerometer axis. */
     void add(double x, double y, double z) {
-        double a = smooth[0].next(x), b = smooth[1].next(y), c = smooth[2].next(z);
+        if (!started) {                                 // start settled at the first value
+            started = true;
+            base[0] = x;
+            base[1] = y;
+            base[2] = z;
+        }
+        double a = band[0].next(x - base[0]), b = band[1].next(y - base[1]), c = band[2].next(z - base[2]);
         if (skip > 0) {
             skip--;
             return;

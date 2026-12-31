@@ -8,9 +8,9 @@ import java.util.Arrays;
  * Each beat makes the chest wall shake twice, faintly: once as the heart contracts and the valves
  * open, once as they close. The steps are:
  *
- *   1. Resample every axis to an even 100 Hz (Android sensor timing is irregular).
- *   2. Band-pass, which drops gravity, breathing and hiss and keeps the heart vibration.
- *   3. Take the envelope (how strong the shaking is), so each beat becomes a bump.
+ *   1. Resample every axis to an even 200 Hz (Android sensor timing is irregular).
+ *   2. Band-pass 5 to 25 Hz (see Filters), which drops gravity, breathing and hiss and keeps the heart vibration.
+ *   3. Take the RMS envelope over 0.12 s (how strong the shaking is), so each beat becomes a bump.
  *   4. Even out breathing, autocorrelate the last 10 s of bumps on each axis and add the axes,
  *      weighted by how regular each one is. The repeat time is the time between beats.
  *   5. Show a number only when several successive estimates agree.
@@ -22,19 +22,21 @@ public final class HeartEngine {
 
     public enum State { SETTLING, MOVING, LISTENING, LOCKED, NO_BEAT }
 
-    public static final int FS = 100;
+    public static final int FS = 200;
+    private static final int THIN = 2;                  // the envelope is smooth: 100 Hz is plenty
+    private static final int EFS = FS / THIN;
 
     private static final int MIN_BPM = 40, MAX_BPM = 200;
     private static final int WINDOW = 10 * FS;          // longest stretch analysed
     private static final int MIN_WINDOW = 6 * FS;       // shortest stretch that gives an estimate
     private static final int STEP = FS / 2;             // a new estimate twice a second
     private static final int SETTLE = FS;               // filter warm-up after a restart
-    private static final int RING = 2048;               // a power of two, and more than WINDOW
+    private static final int RING = 4096;               // a power of two, and more than WINDOW
 
-    private static final double BAND_LO = 10, BAND_HI = 30, ENV_LP = 6; // Hz
+    private static final int RMS_WINDOW = 25;           // 0.12 s
     private static final double SHORTER_WINS = 0.80;    // prefer a shorter period if nearly as good
-    private static final int LEVEL_SPAN = FS;           // half-width of the breathing correction
-    private static final double MIN_QUALITY = 0.30;
+    private static final int LEVEL_SPAN = EFS;          // half-width of the breathing correction
+    private static final double MIN_QUALITY = 0.38;
     private static final double AGREE = 0.08;           // estimates within 8 % count as agreeing
     private static final int HISTORY = 8, NEED = 5;     // 5 of the last 8 estimates must agree
     private static final double MOVE_SHAKE = 2.5;       // m/s2 in the heart band
@@ -130,7 +132,7 @@ public final class HeartEngine {
         }
         if (n >= startIndex && n % (FS / BreathEngine.FS) == 0) {
             int i = n & (RING - 1);
-            breath.add(accel.axis[0].slow[i], accel.axis[1].slow[i], accel.axis[2].slow[i]);
+            breath.add(accel.axis[0].smooth[i], accel.axis[1].smooth[i], accel.axis[2].smooth[i]);
         }
         if (n < SETTLE) {
             startIndex = SETTLE;
@@ -163,15 +165,15 @@ public final class HeartEngine {
     }
 
     private void estimate(int end) {
-        int len = Math.min(WINDOW, end - startIndex + 1);
-        int minLag = FS * 60 / MAX_BPM, maxLag = FS * 60 / MIN_BPM;
+        int len = Math.min(WINDOW, end - startIndex + 1) / THIN;
+        int minLag = EFS * 60 / MAX_BPM, maxLag = EFS * 60 / MIN_BPM;
         double[] fused = new double[2 * maxLag + 3];
         double weights = 0, bestAxisPeak = 0;
         Axis best = chartAxis;
 
         for (int s = 0; s < 2; s++) {
             Sensor3 src = s == 0 ? accel : gyro;
-            if (src.count < end - FS / 4 || src.count < len + SETTLE) {
+            if (src.count < end - FS / 4 || src.count < len * THIN + SETTLE) {
                 continue;                               // no gyroscope, or it stopped
             }
             int last = Math.min(end, src.count - 1);
@@ -207,7 +209,7 @@ public final class HeartEngine {
             if (lag > 0) {
                 quality = Math.max(0, Math.min(1, fused[(int) Math.round(lag)]));
                 if (quality >= MIN_QUALITY) {
-                    found = 60.0 * FS / refine(fused, lag);
+                    found = 60.0 * EFS / refine(fused, lag);
                 }
             }
         }
@@ -326,7 +328,7 @@ public final class HeartEngine {
 
     // ---- signal chain -------------------------------------------------------------------------
 
-    /** Three axes resampled together onto the shared 100 Hz grid. */
+    /** Three axes resampled together onto the shared 200 Hz grid. */
     private static final class Sensor3 {
         final Axis[] axis = { new Axis(), new Axis(), new Axis() };
         private final double[] prev = new double[3];
@@ -353,10 +355,10 @@ public final class HeartEngine {
     }
 
     private static final class Axis {
-        final double[] band = new double[RING], env = new double[RING], slow = new double[RING];
-        private final Biquad hp1 = Biquad.highPass(BAND_LO, 0.5412), hp2 = Biquad.highPass(BAND_LO, 1.3066);
-        private final Biquad lp1 = Biquad.lowPass(BAND_HI, 0.5412), lp2 = Biquad.lowPass(BAND_HI, 1.3066);
-        private final Biquad smooth = Biquad.lowPass(ENV_LP, 0.7071), gravity = Biquad.lowPass(1, 0.7071);
+        final double[] band = new double[RING], env = new double[RING];
+        final double[] slow = new double[RING], smooth = new double[RING];
+        private final Filters.Cascade heartbeat = Filters.heartbeat(), tilt = Filters.tilt();
+        private final Filters.Cascade antiAlias = Filters.antiAlias();
         private boolean started;
         private double base;
 
@@ -367,16 +369,22 @@ public final class HeartEngine {
             }
             v -= base;
             int i = n & (RING - 1);
-            slow[i] = gravity.next(v);
-            band[i] = lp2.next(lp1.next(hp2.next(hp1.next(v))));
-            env[i] = smooth.next(Math.abs(band[i]));
+            slow[i] = tilt.next(v);
+            smooth[i] = antiAlias.next(v);
+            band[i] = heartbeat.next(v);
+            double power = 0;
+            for (int k = 0; k < RMS_WINDOW; k++) {
+                double b = band[(n - k) & (RING - 1)];
+                power += b * b;
+            }
+            env[i] = Math.sqrt(power / RMS_WINDOW);
         }
 
         /** Normalised autocorrelation of the envelope, or null if there is no signal at all. */
         double[] autocorrelation(int end, int len, int lags) {
             double[] x = new double[len];
             for (int i = 0; i < len; i++) {
-                x[i] = env[(end - len + 1 + i) & (RING - 1)];
+                x[i] = env[(end - (len - 1 - i) * THIN) & (RING - 1)];
             }
             double[] sorted = x.clone();
             Arrays.sort(sorted);
@@ -413,37 +421,6 @@ public final class HeartEngine {
                 r[lag] = norm > 0 ? s / norm : 0;
             }
             return r;
-        }
-    }
-
-    /** Second-order filter section (RBJ cookbook). */
-    static final class Biquad {
-        private final double b0, b1, b2, a1, a2;
-        private double z1, z2;
-
-        private Biquad(double b0, double b1, double b2, double a0, double a1, double a2) {
-            this.b0 = b0 / a0;
-            this.b1 = b1 / a0;
-            this.b2 = b2 / a0;
-            this.a1 = a1 / a0;
-            this.a2 = a2 / a0;
-        }
-
-        static Biquad lowPass(double hz, double q) {
-            double w = 2 * Math.PI * hz / FS, c = Math.cos(w), al = Math.sin(w) / (2 * q);
-            return new Biquad((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
-        }
-
-        static Biquad highPass(double hz, double q) {
-            double w = 2 * Math.PI * hz / FS, c = Math.cos(w), al = Math.sin(w) / (2 * q);
-            return new Biquad((1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al);
-        }
-
-        double next(double x) {
-            double y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            return y;
         }
     }
 }

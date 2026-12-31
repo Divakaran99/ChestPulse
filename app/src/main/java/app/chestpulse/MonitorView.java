@@ -178,7 +178,7 @@ public final class MonitorView extends View {
             text.setTextScaleX(squeeze);
             c.drawText(number, x, room - labelSize * 2.0f, text);
             type(heavy, labelSize, 0.62f, INK);
-            c.drawText(string(quality >= 0.38 ? R.string.unit : R.string.unit_faint), x, room - labelSize * 0.55f, text);
+            c.drawText(string(quality >= 0.45 ? R.string.unit : R.string.unit_faint), x, room - labelSize * 0.55f, text);
             spokenNow = number + " " + string(R.string.unit);
         } else {
             String message = string(state == HeartEngine.State.LISTENING ? R.string.listening

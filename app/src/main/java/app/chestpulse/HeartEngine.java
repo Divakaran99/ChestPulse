@@ -40,6 +40,9 @@ public final class HeartEngine {
     private static final double MOVE_SHAKE = 2.5;       // m/s2 in the heart band
     private static final double MOVE_TILT = 1.2;        // m/s2 change of gravity over a second
 
+    /** Breathing, measured from the slow part of the same signal. */
+    public final BreathEngine breath = new BreathEngine();
+
     private final Sensor3 accel = new Sensor3(), gyro = new Sensor3();
     private long t0 = Long.MIN_VALUE;
     private int startIndex;                             // analysis uses samples from here onwards
@@ -122,7 +125,12 @@ public final class HeartEngine {
             listeningSince = startIndex;
             historyCount = 0;
             quality = 0;
+            breath.restart();
             return;
+        }
+        if (n >= startIndex && n % (FS / BreathEngine.FS) == 0) {
+            int i = n & (RING - 1);
+            breath.add(accel.axis[0].slow[i], accel.axis[1].slow[i], accel.axis[2].slow[i]);
         }
         if (n < SETTLE) {
             startIndex = SETTLE;
@@ -409,7 +417,7 @@ public final class HeartEngine {
     }
 
     /** Second-order filter section (RBJ cookbook). */
-    private static final class Biquad {
+    static final class Biquad {
         private final double b0, b1, b2, a1, a2;
         private double z1, z2;
 

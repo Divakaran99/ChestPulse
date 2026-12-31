@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Chest Pulse</string>
-    <string name="measure">Measure heartbeat</string>
+    <string name="measure">Start measuring</string>
     <string name="stop">Stop</string>
     <string name="again">Measure again</string>
     <string name="save">Save recording</string>
@@ -19,15 +19,22 @@
     <string name="unit">beats per minute</string>
     <string name="unit_faint">faint signal, lie still</string>
 
-    <string name="average_unit">beats per minute on average</string>
-    <string name="range">Between %1$d and %2$d during %3$d seconds.</string>
-    <string name="check">To check it, count the pulse at your wrist for 30 seconds and double it. If this number is about twice that, move the phone slightly and measure again.</string>
+    <string name="breath_unit">breaths a minute</string>
+    <string name="breath_wait">Breathing takes about 30 seconds</string>
+    <string name="breath_uneven">Breathe evenly to see your rate</string>
+
+    <string name="average_unit">heartbeats a minute, on average</string>
+    <string name="average_breath_unit">breaths a minute, on average</string>
+    <string name="range">Ranged from %1$d to %2$d.</string>
+    <string name="no_heart_result">No steady heartbeat found. Try the phone flat on bare skin, without a thick case.</string>
+    <string name="no_breath_result">No breathing rate yet. Lie still and breathe evenly for 40 seconds or more.</string>
+    <string name="check">To check the heart rate, count your wrist pulse for 30 seconds and double it.</string>
     <string name="short_title">That was too short</string>
-    <string name="short_body">The first number takes about 10 to 15 seconds of lying still. Measure for 30 seconds or more.</string>
-    <string name="none_title">No steady heartbeat found</string>
+    <string name="short_body">The first number takes about 10 to 15 seconds of lying still. Measure for 45 seconds or more to get your breathing too.</string>
+    <string name="none_title">No heartbeat or breathing found</string>
     <string name="none_body">Place the phone flat on your breastbone, on skin or one thin layer, and take it out of a thick case. Lie still, do not talk, and breathe gently.</string>
     <string name="slow_sensor">The motion sensor sent only %1$d readings a second, which is too few. Turn off battery saver and try again.</string>
 
     <string name="no_sensor_title">This phone has no motion sensor</string>
-    <string name="no_sensor_body">Chest Pulse needs an accelerometer to feel your heartbeat.</string>
+    <string name="no_sensor_body">Chest Pulse needs an accelerometer to feel your heartbeat and breathing.</string>
 </resources>
